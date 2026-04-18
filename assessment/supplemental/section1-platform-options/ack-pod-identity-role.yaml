@@ -1,0 +1,76 @@
+# Example ACK-managed IAM role and policy for a service using EKS Pod Identity.
+#
+# This pushes AWS identity resources into the Kubernetes API. I would only use
+# this with strong admission controls and a narrow controller role, because the
+# ACK IAM controller itself needs AWS permissions to create IAM resources.
+
+apiVersion: iam.services.k8s.aws/v1alpha1
+kind: Policy
+metadata:
+  name: my-service-prod-access
+  namespace: services
+  labels:
+    platform.renew.io/service: my-service
+spec:
+  name: my-service-prod-access
+  description: Least-privilege access for my-service in prod.
+  policyDocument: |
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "ReadOwnParameters",
+          "Effect": "Allow",
+          "Action": [
+            "ssm:GetParameter",
+            "ssm:GetParameters",
+            "ssm:GetParametersByPath"
+          ],
+          "Resource": "arn:aws:ssm:us-east-2:123456789012:parameter/my-service/*"
+        },
+        {
+          "Sid": "ReadOwnSecrets",
+          "Effect": "Allow",
+          "Action": [
+            "secretsmanager:DescribeSecret",
+            "secretsmanager:GetSecretValue"
+          ],
+          "Resource": "arn:aws:secretsmanager:us-east-2:123456789012:secret:my-service/*"
+        },
+        {
+          "Sid": "PublishServiceEvents",
+          "Effect": "Allow",
+          "Action": ["events:PutEvents"],
+          "Resource": "arn:aws:events:us-east-2:123456789012:event-bus/platform-events"
+        }
+      ]
+    }
+---
+apiVersion: iam.services.k8s.aws/v1alpha1
+kind: Role
+metadata:
+  name: my-service-prod-pod-identity
+  namespace: services
+  labels:
+    platform.renew.io/service: my-service
+spec:
+  name: my-service-prod-pod-identity
+  description: Pod Identity role for my-service in prod.
+  policies:
+    - arn:aws:iam::123456789012:policy/my-service-prod-access
+  assumeRolePolicyDocument: |
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "pods.eks.amazonaws.com"
+          },
+          "Action": [
+            "sts:AssumeRole",
+            "sts:TagSession"
+          ]
+        }
+      ]
+    }

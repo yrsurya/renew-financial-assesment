@@ -1,0 +1,66 @@
+# Example policy-as-code guardrails for IAM resources managed through ACK.
+#
+# Kyverno can block overly broad Kubernetes custom resources before the ACK IAM
+# controller turns them into AWS IAM policies. For Terraform-managed IAM, I
+# would enforce the same intent in CI with OPA/Conftest or Terraform Cloud
+# policy checks.
+
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: guard-ack-iam-policies
+spec:
+  rules:
+    - name: block-admin-actions
+      match:
+        any:
+          - resources:
+              kinds:
+                - iam.services.k8s.aws/v1alpha1/Policy
+      validate:
+        failureAction: Enforce
+        message: IAM policies managed from Kubernetes cannot grant wildcard actions.
+        deny:
+          conditions:
+            any:
+              - key: "{{ contains(request.object.spec.policyDocument, '\"Action\": \"*\"') }}"
+                operator: Equals
+                value: true
+              - key: "{{ contains(request.object.spec.policyDocument, '\"Action\": [\"*\"]') }}"
+                operator: Equals
+                value: true
+
+    - name: block-wildcard-resources
+      match:
+        any:
+          - resources:
+              kinds:
+                - iam.services.k8s.aws/v1alpha1/Policy
+      validate:
+        failureAction: Enforce
+        message: IAM policies must scope resources to service-owned ARNs unless explicitly exempted.
+        deny:
+          conditions:
+            all:
+              - key: "{{ contains(request.object.spec.policyDocument, '\"Resource\": \"*\"') }}"
+                operator: Equals
+                value: true
+              - key: "{{ request.object.metadata.labels.\"platform.renew.io/allow-wildcard-resource\" || 'false' }}"
+                operator: NotEquals
+                value: "true"
+
+    - name: require-service-owner-label
+      match:
+        any:
+          - resources:
+              kinds:
+                - iam.services.k8s.aws/v1alpha1/Policy
+                - iam.services.k8s.aws/v1alpha1/Role
+      validate:
+        failureAction: Enforce
+        message: IAM resources must identify the owning service.
+        pattern:
+          metadata:
+            labels:
+              platform.renew.io/service: "?*"
+

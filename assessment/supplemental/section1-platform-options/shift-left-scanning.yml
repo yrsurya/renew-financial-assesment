@@ -1,0 +1,58 @@
+name: iac-security-scan
+
+on:
+  pull_request:
+    paths:
+      - "**/*.tf"
+      - "**/*.yaml"
+      - "**/*.yml"
+      - ".github/workflows/iac-security-scan.yml"
+
+jobs:
+  checkov:
+    name: Checkov IaC scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          config_file: assessment/supplemental/section1-platform-options/checkov.yaml
+
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: checkov-results.sarif
+
+  opa:
+    name: OPA policy checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform init
+        run: terraform init -backend=false
+
+      - name: Terraform plan JSON
+        run: |
+          terraform plan -out=tfplan
+          terraform show -json tfplan > tfplan.json
+
+      - name: Install Conftest
+        uses: open-policy-agent/setup-conftest@v1
+
+      - name: Run Conftest
+        run: conftest test tfplan.json --policy assessment/supplemental/section1-platform-options
+

@@ -1,0 +1,27 @@
+# Example Checkov configuration for Terraform/Kubernetes IaC scanning.
+#
+# In a real repository I would tune skip rules with comments and owners rather
+# than blanket disabling checks. The goal is to catch obvious misconfigurations
+# before review: wildcard IAM, public exposure, missing encryption, missing
+# resource limits, and Kubernetes security-context gaps.
+
+framework:
+  - terraform
+  - kubernetes
+
+quiet: true
+compact: true
+download-external-modules: true
+evaluate-variables: true
+soft-fail: false
+
+skip-path:
+  - .terraform/
+  - vendor/
+
+output:
+  - cli
+  - sarif
+
+output-file-path: console,checkov-results.sarif
+

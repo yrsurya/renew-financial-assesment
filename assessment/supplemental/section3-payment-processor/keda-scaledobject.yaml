@@ -1,0 +1,55 @@
+# Example KEDA ScaledObject for payment-processor workers.
+#
+# This assumes payment events are queued in SQS before workers process them.
+# If the platform uses EventBridge directly without SQS, I would scale from a
+# CloudWatch metric such as event age, failed invocations, or a custom backlog
+# metric emitted by the worker.
+
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: payment-processor-worker
+  namespace: services
+spec:
+  scaleTargetRef:
+    name: payment-processor-worker
+  pollingInterval: 30
+  cooldownPeriod: 300
+  minReplicaCount: 4
+  maxReplicaCount: 20
+  fallback:
+    failureThreshold: 3
+    replicas: 6
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Percent
+              value: 100
+              periodSeconds: 60
+            - type: Pods
+              value: 4
+              periodSeconds: 60
+          selectPolicy: Max
+        scaleDown:
+          stabilizationWindowSeconds: 600
+          policies:
+            - type: Percent
+              value: 25
+              periodSeconds: 300
+  triggers:
+    - type: aws-sqs-queue
+      metadata:
+        queueURL: https://sqs.us-east-2.amazonaws.com/123456789012/payment-processor-events
+        queueLength: "100"
+        awsRegion: us-east-2
+        identityOwner: operator
+    - type: cron
+      metadata:
+        timezone: America/New_York
+        start: 0 0 1,15 * *
+        end: 59 23 1,15 * *
+        desiredReplicas: "10"
+

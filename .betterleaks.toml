@@ -1,0 +1,21 @@
+title = "Renew assessment BetterLeaks config"
+
+[extend]
+useDefault = true
+
+# This assessment intentionally includes fake secrets in the prompt/review text
+# to demonstrate what should be caught in a real PR. Keep allowlists narrow and
+# remove them for production repositories.
+[[allowlists]]
+description = "Intentional fake assessment examples"
+regexTarget = "line"
+regexes = [
+  '''password123''',
+  '''postgresql://admin:password123@mydb\.clusterxyz\.us-east-2\.rds\.amazonaws\.com:5432/myservice''',
+  '''123456789012\.dkr\.ecr\.us-east-2\.amazonaws\.com/my-service:2026-04-18-abcdef'''
+]
+paths = [
+  '''assessment/RESPONSES\.md''',
+  '''assessment/supplemental/section1-fixed-pr/fixed_pull_request\.tf'''
+]
+

@@ -1,0 +1,19 @@
+.DS_Store
+
+# Terraform local state and working files
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+tfplan.json
+.terraform.lock.hcl
+
+# Security scan outputs
+checkov-results.sarif
+betterleaks-results.sarif
+
+# Editor/temporary files
+*.swp
+*.swo
+*~
